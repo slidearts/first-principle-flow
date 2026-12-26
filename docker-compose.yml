@@ -1,0 +1,25 @@
+services:
+  flow:
+    build: .
+    restart: unless-stopped
+    ports:
+      # Keep the container off the public interface; terminate TLS with a reverse proxy.
+      - "${BIND_ADDR:-127.0.0.1}:${PUBLIC_PORT:-4173}:4173"
+    env_file:
+      - .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: 4173
+      FLOW_DATA_DIR: /data
+      FLOW_REQUIRE_AUTH: "1"
+    volumes:
+      - flow-data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4173/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  flow-data:

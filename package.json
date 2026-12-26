@@ -1,0 +1,24 @@
+{
+  "name": "first-principle-flow",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A First Principle Thinking decision workflow — from brief to result.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/slidearts/first-principle-flow.git"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test",
+    "mcp": "node flow/mcp-stdio.mjs",
+    "hash-password": "node flow/hash-password.mjs"
+  },
+  "dependencies": {
+    "libfx": "0.0.20"
+  }
+}

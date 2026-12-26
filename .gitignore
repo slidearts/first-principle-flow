@@ -1,0 +1,7 @@
+node_modules/
+.DS_Store
+*.log
+.flow-data/
+.env
+.env.local
+*.pid

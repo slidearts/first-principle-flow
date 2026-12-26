@@ -1,0 +1,4 @@
+# Language hints for GitHub's language bar
+*.mjs linguist-language=JavaScript
+*.js linguist-language=JavaScript
+*.html linguist-language=HTML

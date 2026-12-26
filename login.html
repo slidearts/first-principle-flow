@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · First Principle Flow</title>
+  <style>
+    :root{--ink:#1b2330;--muted:#677080;--line:#dcd8cd;--bg:#f4f2ec;--surface:#fbfaf6;--gold:#b9892f}
+    *{box-sizing:border-box}
+    [hidden]{display:none !important}
+    body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(1200px 800px at 20% 0%,#fff8e6 0,rgba(255,248,230,0) 55%),var(--bg);color:var(--ink);font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px}
+    .card{width:min(420px,100%);background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:26px 26px 22px;box-shadow:0 26px 70px -30px rgba(15,22,35,.4)}
+    .eyebrow{font:700 9.5px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+    h1{margin:8px 0 4px;font-size:22px;letter-spacing:-.02em}
+    p{margin:0 0 16px;color:var(--muted);font-size:12.5px;line-height:1.55}
+    label{display:block;font:650 9px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:12px 0 5px}
+    input{width:100%;border:1px solid var(--line);background:#fff;border-radius:10px;padding:11px 12px;font-size:13.5px;color:var(--ink);outline:none}
+    input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(185,137,47,.14)}
+    button{width:100%;margin-top:16px;border:0;border-radius:10px;background:var(--ink);color:#fff;font-weight:650;font-size:13px;padding:11px 12px;cursor:pointer}
+    button:disabled{opacity:.55;cursor:wait}
+    .error{display:none;margin-top:12px;border:1px solid #f1c9c4;background:#fff5f4;color:#9b2c22;border-radius:9px;padding:8px 10px;font-size:12px;line-height:1.45}
+    .error.is-on{display:block}
+    .foot{margin-top:15px;border-top:1px solid var(--line);padding-top:11px;font-size:10.5px;color:var(--muted);line-height:1.5}
+    .brand{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+    .dot{width:10px;height:10px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 4px rgba(185,137,47,.15)}
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="brand"><span class="dot"></span><span class="eyebrow">First Principle Flow</span></div>
+    <h1 id="pageTitle">Single-user sign in</h1>
+    <p id="pageLead">This deployment is protected by one admin account. Provider API keys stay on the server and are never sent to the browser.</p>
+    <form id="loginForm" autocomplete="on">
+      <label for="username">Username</label>
+      <input id="username" name="username" autocomplete="username" value="admin" required maxlength="40" spellcheck="false">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="500">
+      <label for="confirm" id="confirmLabel" hidden>Confirm password</label>
+      <input id="confirm" name="confirm" type="password" autocomplete="new-password" maxlength="500" hidden>
+      <button id="submitBtn" type="submit">Sign in</button>
+      <div class="error" id="error" role="alert"></div>
+    </form>
+    <div class="foot" id="pageFoot">Session cookie is HttpOnly and SameSite=Lax. For MCP or API clients send <code>Authorization: Bearer &lt;FLOW_API_TOKEN&gt;</code>.</div>
+  </main>
+  <script>
+    (() => {
+      const form = document.getElementById('loginForm');
+      const button = document.getElementById('submitBtn');
+      const errorBox = document.getElementById('error');
+      let setupMode = location.pathname === '/setup' || location.pathname === '/setup.html';
+      function nextPath() {
+        const raw = new URLSearchParams(location.search).get('next') || '/';
+        if (!raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return '/';
+        return raw;
+      }
+      function showError(message) {
+        errorBox.textContent = message || (setupMode ? 'Could not create the admin account.' : 'Sign in failed.');
+        errorBox.classList.add('is-on');
+      }
+      function applyMode() {
+        const confirm = document.getElementById('confirm');
+        const confirmLabel = document.getElementById('confirmLabel');
+        document.getElementById('pageTitle').textContent = setupMode ? 'Create the admin account' : 'Single-user sign in';
+        document.getElementById('pageLead').textContent = setupMode
+          ? 'This is the first visit. Choose the username and password for this installation. You can change the password later in Settings.'
+          : 'This deployment is protected by one admin account. Provider API keys stay on the server and are never sent to the browser.';
+        document.title = setupMode ? 'Create admin · First Principle Flow' : 'Sign in · First Principle Flow';
+        confirm.hidden = !setupMode;
+        confirmLabel.hidden = !setupMode;
+        confirm.required = setupMode;
+        document.getElementById('password').autocomplete = setupMode ? 'new-password' : 'current-password';
+        button.textContent = setupMode ? 'Create admin' : 'Sign in';
+        document.getElementById('pageFoot').textContent = setupMode
+          ? 'The password is stored as a hash on this server. It is not written into the app files.'
+          : 'Session cookie is HttpOnly and SameSite=Lax. For MCP or API clients send Authorization: Bearer <FLOW_API_TOKEN>.';
+      }
+      applyMode();
+      fetch('/api/auth/status').then(res => res.json()).then(data => {
+        if (data && data.setupRequired && !setupMode) { location.replace('/setup' + location.search); return; }
+        if (data && !data.setupRequired && setupMode) { location.replace('/login' + location.search); return; }
+        if (data && data.authenticated) location.replace(nextPath());
+      }).catch(() => {});
+      form.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        errorBox.classList.remove('is-on');
+        const username = document.getElementById('username').value.trim();
+        const password = document.getElementById('password').value;
+        const confirm = document.getElementById('confirm').value;
+        if (!username || !password) { showError('Enter username and password.'); return; }
+        if (setupMode && password !== confirm) { showError('Enter the same password twice.'); return; }
+        button.disabled = true;
+        button.textContent = setupMode ? 'Creating…' : 'Signing in…';
+        try {
+          const res = await fetch(setupMode ? '/api/auth/setup' : '/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(setupMode ? { username, password, confirm } : { username, password })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.ok) { location.replace(nextPath()); return; }
+          showError((data.error && data.error.message) || ((setupMode ? 'Could not create the admin account' : 'Sign in failed') + ' (HTTP ' + res.status + ').'));
+        } catch (err) {
+          showError('Could not reach the server. Try again.');
+        } finally {
+          button.disabled = false;
+          button.textContent = setupMode ? 'Create admin' : 'Sign in';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
